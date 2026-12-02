@@ -18,21 +18,36 @@ struct InboxTabTests {
     }
 
     @Test func importantThenCategoriesInServerOrderThenOther() {
-        let tabs = InboxTab.tabs(for: [], categories: [personal, finance])
+        let rows = [
+            email("a"), email("b", category: finance), email("c", category: personal), email("d", priority: "high"),
+        ]
+        let tabs = InboxTab.tabs(for: rows, categories: [personal, finance])
         #expect(tabs.map(\.id) == ["important", "category:c2", "category:c1", "other"])
         #expect(tabs.map(\.name) == ["Important", "Personal", "Finance", "Other"])
+        #expect(tabs.map { $0.emails.map(\.id) } == [["d"], ["c"], ["b"], ["a"]])
+    }
+
+    @Test func tabsWithoutEmailsAreLeftOut() {
+        let tabs = InboxTab.tabs(for: [email("a", category: finance)], categories: [personal, finance])
+        #expect(tabs.map(\.id) == ["category:c1"])
+    }
+
+    @Test func emptyInboxKeepsOnlyTheImportantTab() {
+        let tabs = InboxTab.tabs(for: [], categories: [personal, finance])
+        #expect(tabs.map(\.id) == ["important"])
         #expect(tabs.allSatisfy { $0.emails.isEmpty })
     }
 
     @Test func highPriorityWinsOverCategory() {
         let tabs = InboxTab.tabs(for: [email("a", priority: "high", category: finance)], categories: [finance])
+        #expect(tabs.map(\.id) == ["important"])
         #expect(tabs[0].emails.map(\.id) == ["a"])
-        #expect(tabs[1].emails.isEmpty)
     }
 
     @Test func categoryNamedImportantSharesTheImportantTab() {
-        let tabs = InboxTab.tabs(for: [email("a", category: important)], categories: [important, finance])
-        #expect(tabs.map(\.id) == ["important", "category:c1", "other"])
+        let tabs = InboxTab.tabs(
+            for: [email("a", category: important), email("b", category: finance)], categories: [important, finance])
+        #expect(tabs.map(\.id) == ["important", "category:c1"])
         #expect(tabs[0].emails.map(\.id) == ["a"])
     }
 
@@ -48,7 +63,6 @@ struct InboxTabTests {
             email("c", category: finance, unread: true),
         ]
         let tabs = InboxTab.tabs(for: rows, categories: [finance])
-        #expect(tabs[1].unreadCount == 2)
-        #expect(tabs[0].unreadCount == 0)
+        #expect(tabs.map(\.unreadCount) == [2])
     }
 }

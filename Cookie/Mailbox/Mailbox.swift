@@ -45,14 +45,6 @@ final class Mailbox {
         return [InboxTab(id: "folder", name: folder.title, isImportant: false, emails: emails)]
     }
 
-    /// Selection only depends on category identities, not on regrouping every row.
-    var tabIDs: [String] {
-        guard folder == .inbox else { return ["folder"] }
-        return [InboxTab.importantID]
-            + categories.filter { !$0.isImportant }.map { "category:\($0.id)" }
-            + [InboxTab.otherID]
-    }
-
     /// Switches folder, dropping the previous folder's rows, and loads it.
     func select(_ folder: MailboxFolder) async {
         guard folder != self.folder else { return }
