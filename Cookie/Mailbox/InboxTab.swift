@@ -2,7 +2,8 @@ import Foundation
 
 /// One category page of the mailbox. The rule mirrors Cookie-Web's
 /// TraditionalInboxView: Important first, then every category in server
-/// order, then Other; each email appears in exactly one tab.
+/// order, then Other; each email appears in exactly one tab. Unlike the web
+/// app, a tab with no loaded mail is left out.
 struct InboxTab: Identifiable, Equatable {
     static let importantID = "important"
     static let otherID = "other"
@@ -33,10 +34,16 @@ struct InboxTab: Identifiable, Equatable {
             }
         }
 
-        return [InboxTab(id: importantID, name: String(localized: "Important"), isImportant: true, emails: important)]
+        let importantTab = InboxTab(
+            id: importantID, name: String(localized: "Important"), isImportant: true, emails: important)
+        let all =
+            [importantTab]
             + categoryTabs.map {
                 InboxTab(id: "category:\($0.id)", name: $0.name, isImportant: false, emails: byCategory[$0.id] ?? [])
             }
             + [InboxTab(id: otherID, name: String(localized: "Other"), isImportant: false, emails: other)]
+        let filled = all.filter { !$0.emails.isEmpty }
+        // An empty inbox still needs one page for its footer and Load more.
+        return filled.isEmpty ? [importantTab] : filled
     }
 }

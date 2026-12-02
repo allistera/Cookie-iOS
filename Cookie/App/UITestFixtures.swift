@@ -84,7 +84,10 @@
                 """
                 {"emails":[{"id":"fixture-message","from_name":"Jordan","from_address":"jordan@example.com",
                 "subject":"UI fixture message","snippet":"A synthetic message for regression coverage.",
-                "sent_at":"2026-10-06T09:00:00Z","is_unread":\(!isRead),"priority":"high","labels":[]}],
+                "sent_at":"2026-10-06T09:00:00Z","is_unread":\(!isRead),"priority":"high","labels":[]},
+                {"id":"fixture-other","from_name":"Sam","from_address":"sam@example.com",
+                "subject":"Other fixture message","snippet":"A synthetic message outside Important.",
+                "sent_at":"2026-10-06T08:00:00Z","is_unread":false,"labels":[]}],
                 "nextCursor":null,"unreadCount":\(isRead ? 0 : 1)}
                 """
             }

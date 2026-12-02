@@ -111,8 +111,8 @@ Mirrors Cookie-Web `src/views/TraditionalInboxView.vue`:
 - An email is in Important when its priority is `high` or its category's
   name is "important". Otherwise it is in its category's tab if that
   category exists, else Other.
-- Every email appears in exactly one tab. Tabs with no loaded mail still
-  appear.
+- Every email appears in exactly one tab. A tab with no loaded mail is
+  left out; when no tab has mail, Important alone is shown.
 - A tab's unread count is the number of its loaded unread rows.
 
 Implemented as a pure function `InboxTab.tabs(for: [EmailSummary], categories: [EmailCategory]) -> [InboxTab]`
