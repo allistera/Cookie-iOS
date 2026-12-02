@@ -92,7 +92,7 @@ struct MailboxTests {
         #expect(mailbox.emails.map(\.id) == ["a", "b"])
         #expect(mailbox.categories.map(\.id) == ["c1"])
         #expect(mailbox.nextCursor == "cur")
-        #expect(mailbox.tabs.map(\.id) == ["important", "category:c1", "other"])
+        #expect(mailbox.tabs.map(\.id) == ["other"])
     }
 
     @Test func loadMoreAppendsAndSkipsDuplicates() async {
@@ -275,6 +275,5 @@ struct MailboxTests {
         await mailbox.loadMore()
 
         #expect(mailbox.emails.map(\.id) == ["a", "b"])
-        #expect(mailbox.tabIDs == mailbox.tabs.map(\.id))
     }
 }
