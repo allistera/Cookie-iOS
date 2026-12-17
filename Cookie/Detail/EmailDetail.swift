@@ -21,6 +21,7 @@ final class EmailDetail {
     }
 
     let email: EmailSummary
+    let privateNotes: PrivateNotes
     private(set) var body: BodyPhase = .loading
     private(set) var reply: ReplyPhase = .closed
     var replyText = ""
@@ -48,6 +49,7 @@ final class EmailDetail {
         isInboxMessage: Bool? = nil, onMarkedRead: @escaping @MainActor (String) -> Void = { _ in }
     ) {
         self.email = email
+        privateNotes = PrivateNotes(messageID: email.id, client: client)
         body = initialBody.map(BodyPhase.loaded) ?? .loading
         self.client = client
         self.mailbox = mailbox

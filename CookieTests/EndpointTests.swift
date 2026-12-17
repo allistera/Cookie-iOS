@@ -49,6 +49,13 @@ struct EndpointTests {
         #expect(CookieAPIEndpoints.send.url?.absoluteString == "https://send-api.infinitywave.online/send")
     }
 
+    @Test func privateNotesUseTheMessagesWorker() {
+        let route = "https://messages-api.infinitywave.online/messages/notes"
+        #expect(CookieAPIEndpoints.privateNotes.url?.absoluteString == route)
+        #expect(CookieAPIEndpoints.privateNotes(messageID: "m1").url?.absoluteString == route + "?messageId=m1")
+        #expect(CookieAPIEndpoints.privateNote(id: "n1").url?.absoluteString == route + "?id=n1")
+    }
+
     @Test func tasksPinOrigins() {
         #expect(CookieAPIEndpoints.tasks.url?.absoluteString == "https://tasks-api.infinitywave.online/tasks")
         #expect(

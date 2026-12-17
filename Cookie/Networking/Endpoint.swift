@@ -38,6 +38,20 @@ enum CookieAPIEndpoints {
     static let messages = Endpoint(host: "messages-api.infinitywave.online", path: "/messages")
     static let send = Endpoint(host: "send-api.infinitywave.online", path: "/send")
 
+    static let privateNotes = Endpoint(host: messages.host, path: "/messages/notes")
+
+    static func privateNotes(messageID: String) -> Endpoint {
+        var endpoint = privateNotes
+        endpoint.queryItems = [URLQueryItem(name: "messageId", value: messageID)]
+        return endpoint
+    }
+
+    static func privateNote(id: String) -> Endpoint {
+        var endpoint = privateNotes
+        endpoint.queryItems = [URLQueryItem(name: "id", value: id)]
+        return endpoint
+    }
+
     /// One message's body. Calendar-invite parsing is deferred: the reader does not show invites.
     static func message(id: String) -> Endpoint {
         Endpoint(

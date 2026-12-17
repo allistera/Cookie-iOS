@@ -42,6 +42,10 @@ struct APIClient: Sendable {
         try await request(endpoint, method: "PATCH", body: try encoder.encode(body))
     }
 
+    func delete(_ endpoint: Endpoint) async throws {
+        let _: EmptyResponse = try await request(endpoint, method: "DELETE", body: nil)
+    }
+
     /// A 401 forces one token renewal and one retry; a second 401
     /// invalidates the session.
     private func request<Response: Decodable & Sendable>(

@@ -41,9 +41,14 @@ struct EmailDetailView: View {
                     .padding(.vertical, 18)
                 bodySection
                     .padding(.horizontal, 20)
+                if case .loaded(let message) = detail.body {
+                    PrivateNotesView(model: detail.privateNotes, thread: message.thread)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 20)
+                }
                 replyDivider
                     .padding(.horizontal, 20)
-                    .padding(.top, 32)
+                    .padding(.top, 12)
                 if detail.reply == .sent {
                     Text("Reply sent to \(detail.replyRecipientDisplayName).")
                         .font(CookieFont.text(.regular, size: 14, relativeTo: .footnote))
@@ -181,7 +186,9 @@ struct EmailDetailView: View {
 
 #if DEBUG
     @MainActor
-    private func previewDetail(bodyHTML: String?, bodyText: String?, status: Int = 200) -> some View {
+    private func previewDetail(
+        bodyHTML: String?, bodyText: String?, status: Int = 200, notes: String = #"{"notes":[]}"#
+    ) -> some View {
         let tokens = TokenProvider(current: { "preview" }, renewed: { "preview" }, invalidate: {})
         let html = bodyHTML.map { "\"\($0.replacingOccurrences(of: "\"", with: "\\\""))\"" } ?? "null"
         let text = bodyText.map { "\"\($0)\"" } ?? "null"
@@ -189,6 +196,7 @@ struct EmailDetailView: View {
             guard let url = request.url,
                 let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
             else { throw URLError(.badURL) }
+            if url.path == "/messages/notes" { return (Data(notes.utf8), response) }
             return (Data(#"{"id":"1","body_html":\#(html),"body_text":\#(text)}"#.utf8), response)
         }
         return NavigationStack {
@@ -210,5 +218,18 @@ struct EmailDetailView: View {
 
     #Preview("Failed") {
         previewDetail(bodyHTML: nil, bodyText: nil, status: 500)
+    }
+
+    #Preview("Private notes") {
+        previewDetail(
+            bodyHTML: nil, bodyText: "Please review the terms.",
+            notes: """
+                {"notes":[{"id":"note","messageId":"1","body":"Ask about the deadline.",
+                "createdAt":"2026-10-06T09:00:00Z","updatedAt":"2026-10-06T09:00:00Z"}]}
+                """)
+    }
+
+    #Preview("Notes unavailable") {
+        previewDetail(bodyHTML: nil, bodyText: "Please review the terms.", notes: "{}")
     }
 #endif

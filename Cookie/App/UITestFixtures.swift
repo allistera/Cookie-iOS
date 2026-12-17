@@ -42,6 +42,8 @@
         private actor FixtureTransport {
             let emptyToday: Bool
             private var isRead = false
+            private var notes: [(messageID: String, fields: [String: String])] = []
+            private var nextNoteID = 0
 
             init(emptyToday: Bool) { self.emptyToday = emptyToday }
 
@@ -58,6 +60,8 @@
                 case "/messages" where request.httpMethod == "PATCH":
                     isRead = true
                     body = "{}"
+                case "/messages/notes":
+                    return try noteResponse(request, url: url)
                 case "/messages":
                     let id =
                         URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
@@ -70,6 +74,50 @@
                 guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
                 else { throw URLError(.badServerResponse) }
                 return (Data(body.utf8), response)
+            }
+
+            private func noteResponse(_ request: URLRequest, url: URL) throws -> (Data, URLResponse) {
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                let encoder = JSONEncoder()
+                let data: Data
+                let status: Int
+                switch request.httpMethod {
+                case "GET":
+                    let messageID = query?.first { $0.name == "messageId" }?.value
+                    status = 200
+                    data = try encoder.encode(["notes": notes.filter { $0.messageID == messageID }.map(\.fields)])
+                case "POST", "PATCH":
+                    guard let body = request.httpBody else { throw URLError(.badURL) }
+                    let input = try JSONDecoder().decode([String: String].self, from: body)
+                    if request.httpMethod == "PATCH" {
+                        guard let index = notes.firstIndex(where: { $0.fields["id"] == input["id"] }) else {
+                            throw URLError(.badURL)
+                        }
+                        status = 200
+                        notes[index].fields["body"] = input["body"]
+                        notes[index].fields["updatedAt"] = "2026-10-06T10:00:00Z"
+                        data = try encoder.encode(["note": notes[index].fields])
+                    } else {
+                        guard let messageID = input["messageId"] else { throw URLError(.badURL) }
+                        status = 201
+                        nextNoteID += 1
+                        let timestamp = "2026-10-06T09:00:00Z"
+                        var note = ["id": "note-\(nextNoteID)", "createdAt": timestamp, "updatedAt": timestamp]
+                        note["body"] = input["body"]
+                        if input["scope"] == "message" { note["messageId"] = messageID }
+                        notes.append((messageID, note))
+                        data = try encoder.encode(["note": note])
+                    }
+                case "DELETE":
+                    let noteID = query?.first { $0.name == "id" }?.value
+                    notes.removeAll { $0.fields["id"] == noteID }
+                    status = 204
+                    data = Data()
+                default: throw URLError(.unsupportedURL)
+                }
+                guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
+                else { throw URLError(.badServerResponse) }
+                return (data, response)
             }
 
             private static func listBody(for path: String) -> String {

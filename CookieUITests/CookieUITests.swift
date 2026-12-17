@@ -79,6 +79,29 @@ final class CookieUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any)["replyText"].placeholderValue, "Reply to Jordan")
     }
 
+    func testPrivateNoteStaysSeparateFromReply() {
+        let app = launch()
+        let message = app.descendants(matching: .any)["message-fixture-message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        message.tap()
+        let add = app.buttons["addPrivateNote"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let input = app.descendants(matching: .any)["privateNoteText"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        let save = app.buttons["savePrivateNote"]
+        XCTAssertFalse(save.isEnabled)
+        input.tap()
+        input.typeText("Keep the budget private")
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Keep the budget private"].waitForExistence(timeout: 5))
+
+        app.buttons["toggleReply"].tap()
+        let reply = app.descendants(matching: .any)["replyText"]
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        XCTAssertFalse((reply.value as? String ?? "").contains("Keep the budget private"))
+    }
+
     func testEmptyTodayShowsRateLimitFeedback() {
         let app = launch(emptyToday: true)
         select("AI Today", in: app)

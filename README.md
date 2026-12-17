@@ -45,6 +45,13 @@ user chooses Show images. Its reading size follows Dynamic Type. Reply sending
 retains a fixed submitted payload for retries and preserves subsequent edits.
 Outgoing replies use the original recipient; missing recipients cannot be sent.
 
+**Add private note** below the message body saves a personal note on the open
+email, another message in its thread, or the whole conversation. Expand
+**Private notes** to read saved notes and tap **Edit** to change or delete one.
+The reader uses the same authenticated `/messages/notes` route as Cookie-Web.
+Notes stay out of quoted text and outgoing mail. The route requires Cookie-Worker
+migration `0129_private_notes.sql` and the corresponding `cookie-web-messages` Worker.
+
 Logout immediately removes the signed-in UI and blocks token access. Credential
 operations are serialized so a pending renewal cannot restore credentials after
 logout. A nonsecret, app-local preference records incomplete credential removal
