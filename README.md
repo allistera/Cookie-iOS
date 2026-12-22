@@ -35,6 +35,12 @@ Release builds do not include this entry point.
 
 ## Reader and session behavior
 
+The round reply button opens the composer and becomes its close button. The
+composer takes focus as it appears, the button scrolls to stay above it, and an
+unsent reply is kept when the composer closes. With a hardware keyboard, Cmd-R
+opens a reply, Escape closes it and Cmd-Return sends it. Reduce Motion replaces
+the scale and symbol change with a short fade.
+
 Unread rows, sidebar counts, and AI Today update after a successful mark-read
 request. A failed read mutation is retryable and does not delay body display.
 AI Today reuses downloaded bodies and can resolve sender metadata through

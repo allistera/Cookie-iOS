@@ -5,7 +5,12 @@ struct EmailDetailView: View {
     @ScaledMetric(relativeTo: .body) private var bodyFontSize: CGFloat = 17
     @State private var detail: EmailDetail
     @State private var bodyHeight: CGFloat = 44
+    @State private var keepsReplyButtonVisible = false
     @FocusState private var replyFocused: Bool
+    @AccessibilityFocusState private var replyButtonFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let replyDividerID = "replyDivider"
 
     init(
         email: EmailSummary, client: APIClient, mailbox: Mailbox, initialBody: MessageBody? = nil,
@@ -26,7 +31,49 @@ struct EmailDetailView: View {
         }
     }
 
+    private var motion: ReplyMotion { ReplyMotion(reduceMotion: reduceMotion) }
+
     var body: some View {
+        ScrollViewReader { proxy in
+            reader
+                // The keyboard and composer shrink the visible area. Follow them so the
+                // button that opened the reply stays in view, until the user scrolls away.
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentInsets.bottom
+                } action: { _, _ in
+                    guard isComposerShown, keepsReplyButtonVisible else { return }
+                    withAnimation(reduceMotion ? nil : motion.animation(opening: true)) {
+                        proxy.scrollTo(Self.replyDividerID, anchor: .bottom)
+                    }
+                }
+                .onScrollPhaseChange { _, phase in
+                    if phase == .interacting { keepsReplyButtonVisible = false }
+                }
+        }
+        .accessibilityIdentifier("readerScroll")
+        .background(Color(.surface))
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.visible, for: .navigationBar)
+        .safeAreaInset(edge: .bottom) {
+            if isComposerShown {
+                ReplyComposer(detail: detail, focused: $replyFocused)
+                    .transition(motion.composerTransition)
+            }
+        }
+        .animation(motion.animation(opening: isComposerShown), value: isComposerShown)
+        .onChange(of: isComposerShown) { _, shown in
+            guard !shown else { return }
+            // Drop the keyboard with the composer rather than after its transition.
+            replyFocused = false
+            if detail.reply == .closed { replyButtonFocused = true }
+        }
+        .task {
+            await detail.load()
+        }
+    }
+
+    private var reader: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(email.subject ?? String(localized: "(No subject)"))
@@ -44,6 +91,7 @@ struct EmailDetailView: View {
                 replyDivider
                     .padding(.horizontal, 20)
                     .padding(.top, 32)
+                    .id(Self.replyDividerID)
                 if detail.reply == .sent {
                     Text("Reply sent to \(detail.replyRecipientDisplayName).")
                         .font(CookieFont.text(.regular, size: 14, relativeTo: .footnote))
@@ -54,19 +102,6 @@ struct EmailDetailView: View {
                 }
                 Spacer(minLength: 48)
             }
-        }
-        .accessibilityIdentifier("readerScroll")
-        .background(Color(.surface))
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.visible, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) {
-            if isComposerShown {
-                ReplyComposer(detail: detail, focused: $replyFocused)
-            }
-        }
-        .task {
-            await detail.load()
         }
     }
 
@@ -159,19 +194,21 @@ struct EmailDetailView: View {
                 if open {
                     detail.closeReply()
                 } else {
+                    keepsReplyButtonVisible = true
                     detail.openReply()
-                    replyFocused = true
                 }
             } label: {
-                Image(systemName: "arrowshape.turn.up.left")
+                Image(systemName: open ? "xmark" : "arrowshape.turn.up.left")
+                    .contentTransition(motion.glyphTransition)
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(open ? Color(.surface) : Color(.primaryText))
                     .frame(width: 44, height: 44)
                     .background(open ? Color(.primaryText) : Color(.surface), in: .circle)
                     .overlay(Circle().strokeBorder(open ? Color(.primaryText) : Color(.hairline)))
             }
-            .accessibilityLabel(Text("Reply to \(detail.replyRecipientDisplayName)"))
-            .accessibilityAddTraits(open ? [.isSelected] : [])
+            .keyboardShortcut(open ? nil : KeyboardShortcut("r"))
+            .accessibilityLabel(open ? Text("Close reply") : Text("Reply to \(detail.replyRecipientDisplayName)"))
+            .accessibilityFocused($replyButtonFocused)
             .accessibilityIdentifier("toggleReply")
             .disabled(detail.reply == .sending || !detail.email.canReply)
             Color(.hairline).frame(height: 1)

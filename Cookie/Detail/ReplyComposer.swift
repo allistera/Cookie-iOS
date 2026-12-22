@@ -33,6 +33,7 @@ struct ReplyComposer: View {
                 .background(Color(.surface), in: .rect(cornerRadius: 22))
                 .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color(.hairline)))
                 .focused(focused)
+                .onAppear { focused.wrappedValue = true }
                 .disabled(detail.reply == .sending)
                 .accessibilityIdentifier("replyText")
                 .onKeyPress(.escape) {
