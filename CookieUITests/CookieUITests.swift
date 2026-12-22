@@ -65,6 +65,66 @@ final class CookieUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["replyText"].exists)
     }
 
+    func testReplyButtonOpensAFocusedComposerAndClosingKeepsTheDraft() {
+        let app = launch()
+        let reply = openFixtureReader(in: app)
+        XCTAssertEqual(reply.label, "Reply to Jordan")
+        reply.tap()
+        assertComposerIsFocusedBelowReplyButton(in: app)
+        XCTAssertEqual(reply.label, "Close reply")
+
+        let input = app.descendants(matching: .any)["replyText"]
+        app.typeText("Kept draft")
+        reply.tap()
+        XCTAssertTrue(input.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+
+        reply.tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "Kept draft")
+    }
+
+    func testRapidReplyTapsSettleOnTheLastState() {
+        let app = launch()
+        let reply = openFixtureReader(in: app)
+        let point = reply.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        point.tap()
+        point.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["replyText"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(reply.label, "Reply to Jordan")
+        reply.tap()
+        assertComposerIsFocusedBelowReplyButton(in: app)
+    }
+
+    func testHardwareKeyboardOpensClosesAndSendsAReply() {
+        let app = launch()
+        _ = openFixtureReader(in: app)
+        let input = app.descendants(matching: .any)["replyText"]
+        app.typeKey("r", modifierFlags: .command)
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        app.typeText("Typed reply")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(input.waitForNonExistence(timeout: 5))
+
+        app.typeKey("r", modifierFlags: .command)
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "Typed reply")
+        app.typeKey(.return, modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["Reply sent to Jordan."].waitForExistence(timeout: 5))
+    }
+
+    func testReplyWorksWithReduceMotion() {
+        setReduceMotion(true)
+        addTeardownBlock { @MainActor in self.setReduceMotion(false) }
+        let app = launch()
+        let reply = openFixtureReader(in: app)
+        reply.tap()
+        assertComposerIsFocusedBelowReplyButton(in: app)
+        reply.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["replyText"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(reply.label, "Reply to Jordan")
+    }
+
     func testSentMessageReplyNamesTheRecipient() {
         let app = launch()
         select("Sent", in: app)
@@ -120,6 +180,49 @@ final class CookieUITests: XCTestCase {
         }
         XCTAssertTrue(reply.frame.minY >= reader.frame.minY && reply.frame.maxY <= reader.frame.maxY)
         XCTAssertTrue(reply.isHittable)
+        reply.tap()
+        assertComposerIsFocusedBelowReplyButton(in: app)
+    }
+
+    private func openFixtureReader(in app: XCUIApplication) -> XCUIElement {
+        let message = app.descendants(matching: .any)["message-fixture-message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        message.tap()
+        waitForRenderedBody(in: app)
+        let reply = app.buttons["toggleReply"]
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        return reply
+    }
+
+    private func assertComposerIsFocusedBelowReplyButton(in app: XCUIApplication) {
+        let input = app.descendants(matching: .any)["replyText"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        let reply = app.buttons["toggleReply"]
+        let settled = expectation(
+            for: NSPredicate { _, _ in reply.isHittable && reply.frame.maxY <= input.frame.minY }, evaluatedWith: nil)
+        wait(for: [settled], timeout: 5)
+    }
+
+    /// Uses the real system setting: SwiftUI's Reduce Motion value is read-only.
+    private func setReduceMotion(_ enabled: Bool) {
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.launch()
+        for title in ["Accessibility", "Motion"] {
+            let row = settings.staticTexts[title].firstMatch
+            for _ in 0..<5 where !(row.exists && row.isHittable) { settings.swipeUp() }
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            row.tap()
+        }
+        let toggle = settings.switches["Reduce Motion"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let expected = enabled ? "1" : "0"
+        if toggle.value as? String != expected {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        let changed = expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: toggle)
+        wait(for: [changed], timeout: 5)
+        settings.terminate()
     }
 
     /// The body renders in WebKit's own process, which starts cold with every
